@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from src.enums import Role
 from src.principal import current_user, require
 from src.schemas.reviews import ReviewInput, ReviewItem
-from src.services import exports, reviews, triage
+from src.services import exports, outsourcing, reviews, triage
 
 
 router = APIRouter(prefix="/runs/{run_id}", tags=["Review and handoff"])
@@ -21,6 +21,16 @@ def read_review(run_id: UUID, _user=Depends(current_user)):
 @router.put("/review", response_model=ReviewItem)
 def submit_review(run_id: UUID, data: ReviewInput, user=Depends(require(Role.REVIEWER))):
     return reviews.decide(run_id, user["id"], data)
+
+
+@router.post("/scan-gate")
+def run_scan_gate(run_id: UUID, user=Depends(require(Role.REVIEWER))):
+    """Outsourcing scan-start parity audit for the run's retained samples.
+
+    Every sample is judged at full archive precision and at the outsourcing
+    station's two-decimal precision; only identical routes clear the gate.
+    """
+    return outsourcing.audit_run(run_id, user["id"])
 
 
 @router.get("/triage")

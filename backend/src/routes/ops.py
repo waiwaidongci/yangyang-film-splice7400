@@ -4,13 +4,30 @@ from fastapi import APIRouter, Depends, Query
 
 from src.cache import client
 from src.database import pool
-from src.domain import contract, decision
+from src.domain import contract, decision, outsourcing
 from src.enums import Role
 from src.models import audit
 from src.principal import require
 
 
 router = APIRouter(tags=["Operations"])
+
+
+SCAN_GATE_RULE = {
+    "resource": "/api/outsourcing/audit",
+    "vendor_decimals": outsourcing.VENDOR_DECIMALS,
+    "limit_seconds": outsourcing.AUDIT_LIMIT_SECONDS,
+    "lane_rule": {
+        "logic": "seam_um > 156 OR (curl_mm > 7.9 AND adhesive_score > 41)",
+        "thresholds": dict(outsourcing.DEFAULT_THRESHOLDS),
+        "archive_precision": "full",
+        "vendor_precision": outsourcing.VENDOR_DECIMALS,
+    },
+    "allow_condition": "in_house_route == vendor_route AND vendor_reading collected",
+    "missing_counts": "Samples without a vendor reading are parity=missing and block scan start.",
+    "handovers": "/api/outsourcing/handovers",
+    "films": "/api/films",
+}
 
 
 @router.get("/healthz")
@@ -30,6 +47,7 @@ def workflow():
         "observation": contract.Observation.model_json_schema(),
         "parameters": contract.Parameters.model_json_schema(),
         "handoff_rule": decision.RULE,
+        "scan_gate": SCAN_GATE_RULE,
     }
 
 
